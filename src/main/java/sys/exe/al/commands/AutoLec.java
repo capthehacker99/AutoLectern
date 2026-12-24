@@ -7,8 +7,7 @@ import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
-import net.minecraft.commands.CommandBuildContext;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.resources.ResourceKey;
@@ -25,13 +24,10 @@ import sys.exe.al.ALGoal;
 import sys.exe.al.ALState;
 import sys.exe.al.AutoLectern;
 
-import static sys.exe.al.commands.ClientCommandManager.addClientSideCommand;
-
-
 
 public class AutoLec {
 
-    private static Holder.Reference<@NotNull Enchantment> getEnchantment(CommandContext<ClientSuggestionProvider> context) {
+    private static Holder.Reference<@NotNull Enchantment> getEnchantment(CommandContext<FabricClientCommandSource> context) {
         @SuppressWarnings("unchecked")
         Holder.Reference<@NotNull Enchantment> reference = (Holder.Reference<@NotNull Enchantment>)context.getArgument("enchantment", Holder.Reference.class);
         ResourceKey<@NotNull Enchantment> registryKey = reference.key();
@@ -39,22 +35,20 @@ public class AutoLec {
             return reference;
         return null;
     }
-    private static LiteralArgumentBuilder<ClientSuggestionProvider> literal(String literal) {
+    private static LiteralArgumentBuilder<FabricClientCommandSource> literal(String literal) {
         return LiteralArgumentBuilder.literal(literal);
     }
 
-    private static <T> RequiredArgumentBuilder<ClientSuggestionProvider, T> argument(String name, ArgumentType<T> type) {
+    private static <T> RequiredArgumentBuilder<FabricClientCommandSource, T> argument(String name, ArgumentType<T> type) {
         return RequiredArgumentBuilder.argument(name, type);
     }
-    public static void register(CommandDispatcher<ClientSuggestionProvider> dispatcher, CommandBuildContext registryAccess) {
-        addClientSideCommand("autolec");
-
+    public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         dispatcher.register(literal("autolec")
                 .then(literal("start")
                         .executes(ctx -> {
                             final var AL = AutoLectern.getInstance();
                             if(AL.getState() != ALState.STOPPED) {
-                                ((FakeCommandSource) ctx.getSource()).mc.gui.hud.getChat().addClientSystemMessage(Component.literal("[Auto Lectern] ")
+                                ctx.getSource().getClient().gui.hud.getChat().addClientSystemMessage(Component.literal("[Auto Lectern] ")
                                         .withStyle(ChatFormatting.YELLOW)
                                         .append(
                                                 Component.literal("Please stop before starting again.")
@@ -72,12 +66,13 @@ public class AutoLec {
                         .executes(ctx -> {
                             final var AL = AutoLectern.getInstance();
                             if(AL.getState() == ALState.STOPPED) {
-                                ((FakeCommandSource)ctx.getSource()).sendMessage(Component.literal("[Auto Lectern] ")
+                                ctx.getSource().getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                                         .withStyle(ChatFormatting.YELLOW)
                                         .append(
                                                 Component.literal("Already stopped.")
                                                         .withStyle(ChatFormatting.RED)
-                                        )
+                                        ),
+                                        true
                                 );
                                 return 0;
                             }
@@ -91,11 +86,12 @@ public class AutoLec {
                                 .executes(ctx -> {
                                     final var AL = AutoLectern.getInstance();
                                     AL.itemSync = !AL.itemSync;
-                                    ((FakeCommandSource)ctx.getSource()).sendMessage(Component.literal("[Auto Lectern] ")
+                                    ctx.getSource().getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                                             .withStyle(ChatFormatting.YELLOW)
                                             .append(Component.literal("Item Sync is now " + (AL.itemSync ? "ON" : "OFF"))
                                                     .withStyle(ChatFormatting.WHITE)
-                                            )
+                                            ),
+                                            true
                                     );
                                     return 0;
                                 })
@@ -104,11 +100,12 @@ public class AutoLec {
                 .then(literal("breakCooldown").executes(ctx -> {
                     final var AL = AutoLectern.getInstance();
                     AL.breakCooldown = !AL.breakCooldown;
-                    ((FakeCommandSource)ctx.getSource()).sendMessage(Component.literal("[Auto Lectern] ")
+                    ctx.getSource().getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                             .withStyle(ChatFormatting.YELLOW)
                             .append(Component.literal("Break cooldown is now " + (AL.breakCooldown ? "ON" : "OFF"))
                                     .withStyle(ChatFormatting.WHITE)
-                            )
+                            ),
+                            true
                     );
                     return 0;
                 }))
@@ -116,33 +113,36 @@ public class AutoLec {
                         .then(literal("ENCHANT").executes(ctx -> {
                             final var AL = AutoLectern.getInstance();
                             AL.autoTrade = ALAutoTrade.ENCHANT;
-                            ((FakeCommandSource)ctx.getSource()).sendMessage(Component.literal("[Auto Lectern] ")
+                            ctx.getSource().getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                                     .withStyle(ChatFormatting.YELLOW)
                                     .append(Component.literal("Auto Trading Mode is now set to ENCHANT.")
                                             .withStyle(ChatFormatting.WHITE)
-                                    )
+                                    ),
+                                    true
                             );
                             return 0;
                         }))
                         .then(literal("CHEAPEST").executes(ctx -> {
                             final var AL = AutoLectern.getInstance();
                             AL.autoTrade = ALAutoTrade.CHEAPEST;
-                            ((FakeCommandSource)ctx.getSource()).sendMessage(Component.literal("[Auto Lectern] ")
+                            ctx.getSource().getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                                     .withStyle(ChatFormatting.YELLOW)
                                     .append(Component.literal("Auto Trading Mode is now set to CHEAPEST.")
                                             .withStyle(ChatFormatting.WHITE)
-                                    )
+                                    ),
+                                    true
                             );
                             return 0;
                         }))
                         .then(literal("OFF").executes(ctx -> {
                             final var AL = AutoLectern.getInstance();
                             AL.autoTrade = ALAutoTrade.OFF;
-                            ((FakeCommandSource)ctx.getSource()).sendMessage(Component.literal("[Auto Lectern] ")
+                            ctx.getSource().getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                                     .withStyle(ChatFormatting.YELLOW)
                                     .append(Component.literal("Auto Trading Mode is now set to OFF.")
                                             .withStyle(ChatFormatting.WHITE)
-                                    )
+                                    ),
+                                    true
                             );
                             return 0;
                         }))
@@ -150,47 +150,51 @@ public class AutoLec {
                 .then(literal("log").executes(ctx -> {
                     final var AL = AutoLectern.getInstance();
                     AL.logTrade = !AL.logTrade;
-                    ((FakeCommandSource)ctx.getSource()).sendMessage(Component.literal("[Auto Lectern] ")
+                    ctx.getSource().getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                             .withStyle(ChatFormatting.YELLOW)
                             .append(Component.literal("Logging is now " + (AL.logTrade ? "ON" : "OFF"))
                                     .withStyle(ChatFormatting.WHITE)
-                            )
+                            ),
+                            true
                     );
                     return 0;
                 }))
                 .then(literal("preBreak").executes(ctx -> {
                     final var AL = AutoLectern.getInstance();
                     AL.preBreaking = !AL.preBreaking;
-                    ((FakeCommandSource)ctx.getSource()).sendMessage(Component.literal("[Auto Lectern] ")
+                    ctx.getSource().getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                             .withStyle(ChatFormatting.YELLOW)
                             .append(Component.literal("Pre breaking is now " + (AL.preBreaking ? "ON" : "OFF"))
                                     .withStyle(ChatFormatting.WHITE)
-                            )
+                            ),
+                            true
                     );
                     return 0;
                 }))
                 .then(literal("preserveTool").executes(ctx -> {
                     final var AL = AutoLectern.getInstance();
                     AL.preserveTool = !AL.preserveTool;
-                    ((FakeCommandSource)ctx.getSource()).sendMessage(Component.literal("[Auto Lectern] ")
+                    ctx.getSource().getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                             .withStyle(ChatFormatting.YELLOW)
                             .append(Component.literal("Tool preserving is now " + (AL.preserveTool ? "ON" : "OFF"))
                                     .withStyle(ChatFormatting.WHITE)
-                            )
+                            ),
+                            true
                     );
                     return 0;
                 }))
-                .then(createAddGoalSubcommand(registryAccess))
+                .then(createAddGoalSubcommand())
                 .then(literal("clear").executes(ctx -> {
                     final var AL = AutoLectern.getInstance();
                     AL.getGoals().clear();
                     AL.incrementUUID();
-                    ((FakeCommandSource)ctx.getSource()).sendMessage(Component.literal("[Auto Lectern] ")
+                    ctx.getSource().getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                             .withStyle(ChatFormatting.YELLOW)
                             .append(
                                     Component.literal("All goals removed.")
                                             .withStyle(ChatFormatting.GREEN)
-                            )
+                            ),
+                            true
                     );
                     return 0;
                 }))
@@ -210,11 +214,12 @@ public class AutoLec {
                 .then(literal("autoRemove").executes(ctx -> {
                     final var AL = AutoLectern.getInstance();
                     AL.autoRemove = !AL.autoRemove;
-                    ((FakeCommandSource)ctx.getSource()).sendMessage(Component.literal("[Auto Lectern] ")
+                    ctx.getSource().getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                             .withStyle(ChatFormatting.YELLOW)
                             .append(Component.literal("Auto remove is now " + (AL.autoRemove ? "ON" : "OFF"))
                                     .withStyle(ChatFormatting.WHITE)
-                            )
+                            ),
+                            true
                     );
                     return 0;
                 }))
@@ -222,7 +227,7 @@ public class AutoLec {
         );
     }
 
-    private static ArgumentBuilder<ClientSuggestionProvider, ?> createLvlSubCommand(final ArgumentBuilder<ClientSuggestionProvider, ?> arg, final boolean has_enchantment) {
+    private static ArgumentBuilder<FabricClientCommandSource, ?> createLvlSubCommand(final ArgumentBuilder<FabricClientCommandSource, ?> arg, final boolean has_enchantment) {
         return arg.then(createPriceSubCommand(literal("min"), has_enchantment, -1, 0))
         .then(createPriceSubCommand(literal("max"), has_enchantment, 0, -1))
         .then(createPriceSubCommand(literal("any"), has_enchantment, -1, -1))
@@ -237,7 +242,7 @@ public class AutoLec {
         );
     }
 
-    private static void addToGoal(final AutoLectern AL, final CommandContext<ClientSuggestionProvider> ctx, final Holder<@NotNull Enchantment> enchantment, final int minLvl, final int maxLvl, final int minPrice, final int maxPrice) {
+    private static void addToGoal(final AutoLectern AL, final CommandContext<FabricClientCommandSource> ctx, final Holder<@NotNull Enchantment> enchantment, final int minLvl, final int maxLvl, final int minPrice, final int maxPrice) {
         final int newMinLvl;
         final int newMaxLvl;
         if(minLvl == -2) {
@@ -247,7 +252,7 @@ public class AutoLec {
             newMinLvl = minLvl;
             newMaxLvl = maxLvl;
         }
-        final var world = ((FakeCommandSource)ctx.getSource()).mc.level;
+        final var world = ctx.getSource().getLevel();
         assert world != null;
         if(enchantment != null) {
             assert enchantment.unwrapKey().isPresent();
@@ -272,7 +277,7 @@ public class AutoLec {
         }
         AL.incrementUUID();
     }
-    private static ArgumentBuilder<ClientSuggestionProvider, ?> createPriceSubCommand(final ArgumentBuilder<ClientSuggestionProvider, ?> arg, final boolean has_enchantment, final int minLvl, final int maxLvl) {
+    private static ArgumentBuilder<FabricClientCommandSource, ?> createPriceSubCommand(final ArgumentBuilder<FabricClientCommandSource, ?> arg, final boolean has_enchantment, final int minLvl, final int maxLvl) {
         return arg.then(literal("min").executes(ctx -> {
             addToGoal(
                     AutoLectern.getInstance(),
@@ -327,22 +332,25 @@ public class AutoLec {
         );
     }
 
-    private static ArgumentBuilder<ClientSuggestionProvider, ?> createAddGoalSubcommand(CommandBuildContext registryAccess) {
+    private static ArgumentBuilder<FabricClientCommandSource, ?> createAddGoalSubcommand() {
         final var subCmd = literal("add");
-        subCmd.then(createLvlSubCommand(argument("enchantment", ResourceArgument.resource(registryAccess, Registries.ENCHANTMENT)), true));
+        subCmd.then(createLvlSubCommand(argument("enchantment", ResourceArgument.resource(Registries.ENCHANTMENT)), true));
         return createLvlSubCommand(subCmd, false);
     }
 
     @SuppressWarnings("SameReturnValue")
-    private static int removeGoal(final ClientSuggestionProvider src, final int index, final int uuid) {
+    private static int removeGoal(final FabricClientCommandSource src, final int index, final int uuid) {
         final var AL = AutoLectern.getInstance();
-        final var chat = ((FakeCommandSource)src).mc.gui.hud.getChat();
+        final var gui = src.getClient().gui;
+        final var chat = gui.hud.getChat();
+
         if (uuid != -1 && uuid != AL.getUUID()) {
-            ((FakeCommandSource)src).sendMessage(Component.literal("[Auto Lectern] ")
+            gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                     .withStyle(ChatFormatting.YELLOW)
                     .append(Component.literal("Command Expired.\nType \"/autolec list\" then choose again.")
                             .withStyle(ChatFormatting.RED)
-                    )
+                    ),
+                    true
             );
             chat.resetChatScroll();
             return 0;
@@ -357,11 +365,12 @@ public class AutoLec {
             chat.resetChatScroll();
             return 0;
         }
-        ((FakeCommandSource)src).sendMessage(Component.literal("[Auto Lectern] ")
+        gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                 .withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal("Index out of bounds.")
                         .withStyle(ChatFormatting.RED)
-                )
+                ),
+                true
         );
         chat.resetChatScroll();
         return 0;
@@ -387,23 +396,24 @@ public class AutoLec {
         return " from " + min + " to " + max + " emeralds.";
     }
     @SuppressWarnings("SameReturnValue")
-    private static int listGoals(final ClientSuggestionProvider source) {
-        ((FakeCommandSource)source).sendMessage(Component.literal("[Auto Lectern] ")
+    private static int listGoals(final FabricClientCommandSource source) {
+        source.getClient().gui.chatListener().handleSystemMessage(Component.literal("[Auto Lectern] ")
                 .withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal("Goals:")
                         .withStyle(ChatFormatting.WHITE)
-                )
+                ),
+                true
         );
         int i = 0;
         final var AL = AutoLectern.getInstance();
         final var goals = AL.getGoals();
-        final var world = ((FakeCommandSource)source).mc.level;
+        final var world = source.getLevel();
         assert world != null;
         for (var goal : goals) {
             final var enchant = AutoLectern.enchantFromIdentifier(world, goal.enchant());
             if(enchant == null)
                 continue;
-            ((FakeCommandSource)source).sendMessage(Component.literal("[" + i + "] ")
+            source.getClient().gui.chatListener().handleSystemMessage(Component.literal("[" + i + "] ")
                     .withStyle(ChatFormatting.YELLOW)
                     .append(
                             enchant.value().description().copy().append(
@@ -419,7 +429,8 @@ public class AutoLec {
                                                 ))
                                         ).withStyle(ChatFormatting.RED)
                                 )
-                    )
+                    ),
+                    true
             );
             ++i;
         }

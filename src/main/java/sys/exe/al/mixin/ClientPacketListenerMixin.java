@@ -2,19 +2,13 @@ package sys.exe.al.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.StringReader;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.client.multiplayer.CommonListenerCookie;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.data.registries.VanillaRegistries;
-import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
@@ -38,7 +32,6 @@ import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.network.HashedPatchMap;
 import net.minecraft.network.HashedStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -54,16 +47,12 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 import sys.exe.al.ALAutoTrade;
 import sys.exe.al.ALState;
 import sys.exe.al.AutoLectern;
-import sys.exe.al.commands.ClientCommandManager;
 import sys.exe.al.interfaces.ExtraVillagerData;
 
 import static sys.exe.al.AutoLectern.SIGNAL_ITEM;
 
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerMixin extends ClientCommonPacketListenerImpl {
-    @Shadow
-    private CommandDispatcher<ClientSuggestionProvider> commands;
-
     @Shadow
     @Final
     private HashedPatchMap.HashGenerator decoratedHashOpsGenerator;
@@ -125,12 +114,6 @@ public abstract class ClientPacketListenerMixin extends ClientCommonPacketListen
         return minIdx;
     }
 
-    @Inject(method = "<init>", at = @At("RETURN"))
-    private void onInit(final Minecraft client, final Connection connection, final CommonListenerCookie cookie, final CallbackInfo ci) {
-        assert this.minecraft.level != null;
-        AutoLectern.registerCommands(commands, Commands.createValidationContext(VanillaRegistries.createWorldLookup()));
-    }
-
     @Inject(method = "handleOpenScreen", at = @At("HEAD"), cancellable = true)
     private void onOpenScreen(final ClientboundOpenScreenPacket packet, final CallbackInfo ci) {
         final var AL = AutoLectern.getInstance();
@@ -147,12 +130,6 @@ public abstract class ClientPacketListenerMixin extends ClientCommonPacketListen
             return;
         merchantSyncId = -1;
         ci.cancel();
-    }
-
-    @Inject(method = "handleCommands", at = @At("TAIL"))
-    private void onOnCommandTree(final ClientboundCommandsPacket packet, final CallbackInfo ci) {
-        assert this.minecraft.level != null;
-        AutoLectern.registerCommands(commands, Commands.createValidationContext(this.minecraft.level.registryAccess()));
     }
 
     @Inject(method = "handleSetEntityData", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/game/ClientboundSetEntityDataPacket;packedItems()Ljava/util/List;"), locals = LocalCapture.CAPTURE_FAILSOFT)
@@ -290,28 +267,6 @@ public abstract class ClientPacketListenerMixin extends ClientCommonPacketListen
         determineTrades(packet.getOffers());
         send(new ServerboundContainerClosePacket(merchantSyncId));
         ci.cancel();
-    }
-
-    @Inject(method = "sendCommand(Ljava/lang/String;)V", at = @At("HEAD"), cancellable = true)
-    private void onSendChatCommand(final String message, final CallbackInfo ci) {
-        final var reader = new StringReader(message);
-        final var commandName = reader.canRead() ? reader.readUnquotedString() : "";
-        reader.setCursor(0);
-        if (ClientCommandManager.isClientSideCommand(commandName)) {
-            ClientCommandManager.executeCommand(minecraft, reader, message);
-            ci.cancel();
-        }
-    }
-
-    @Inject(method = "sendUnattendedCommand", at = @At("HEAD"), cancellable = true)
-    private void sendCommand(final String command, final Screen afterActionScreen, final CallbackInfo ci) {
-        final var reader = new StringReader(command);
-        final var commandName = reader.canRead() ? reader.readUnquotedString() : "";
-        reader.setCursor(0);
-        if (ClientCommandManager.isClientSideCommand(commandName)) {
-            ClientCommandManager.executeCommand(minecraft, reader, command);
-            ci.cancel();
-        }
     }
 
     @WrapOperation(method = "setValuesFromPositionPacket", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/PositionMoveRotation;yRot()F"))

@@ -3,23 +3,23 @@ package sys.exe.al;
 
 import com.google.common.base.Splitter;
 import com.google.common.io.Files;
-import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.KeyboardInput;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -50,7 +50,6 @@ import static org.lwjgl.sdl.SDLVideo.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import sys.exe.al.commands.AutoLec;
-import sys.exe.al.commands.ClientCommandManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -499,7 +498,7 @@ public class AutoLectern implements ClientModInitializer {
                             curState = ALState.BREAKING;
                             continue;
                         }
-                        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1));
+                        mc.getSoundManager().play(new SimpleSoundInstance(SoundEvents.EXPERIENCE_ORB_PICKUP.location(), SoundSource.UI, 1.0F, 1.0F, SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, 0.0, 0.0, 0.0, true));
                         SDL_FlashWindow(mc.getWindow().handle(), SDL_FLASH_UNTIL_FOCUSED);
                         final var goal = goals.get(lastGoalMet);
                         assert mc.level != null;
@@ -554,12 +553,6 @@ public class AutoLectern implements ClientModInitializer {
         }
     }
 
-    public static void registerCommands(CommandDispatcher<ClientSuggestionProvider> dispatcher, CommandBuildContext registryAccess) {
-        ClientCommandManager.clearClientSideCommands();
-        AutoLec.register(dispatcher, registryAccess);
-    }
-
-
     public void saveConfig(){
         LOGGER.info("Saving config...");
         try (final PrintWriter pw = new PrintWriter(new OutputStreamWriter(new FileOutputStream(configFile), StandardCharsets.UTF_8))){
@@ -600,6 +593,9 @@ public class AutoLectern implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         LOGGER.info("Loading...");
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, commandBuildContext) -> {
+            AutoLec.register(dispatcher);
+        });
         configFile = FabricLoader.getInstance().getConfigDir().resolve("autolec.txt").toFile();
         // Defaults
         breakCooldown = false;
